@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>クラスメモボード</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style>
+        body {
+            font-family: 'Zen Maru Gothic', sans-serif;
+            background-color: #f0f4f8;
+            color: #333;
+        }
+        
+        /* 印刷時のスタイル設定 */
+        @media print {
+            body {
+                background-color: white;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-container {
+                width: 100%;
+                max-width: 100%;
+                box-shadow: none;
+                padding: 0;
+            }
+            .card {
+                border: 1px solid #ddd;
+                box-shadow: none;
+                break-inside: avoid;
+            }
+            input, textarea {
+                border: none;
+                background: transparent;
+                resize: none;
+            }
+            /* プレースホルダーを印刷時は非表示っぽくする */
+            ::placeholder {
+                color: transparent;
+            }
+        }
+
+        .card {
+            transition: all 0.3s ease;
+        }
+        .card:hover {
+            transform: translateY(-2px);
+        }
+
+        /* カスタムスクロールバー */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8">
+
+    <div class="print-container max-w-6xl mx-auto space-y-6">
+        
+        <!-- ヘッダーエリア -->
+        <header class="flex flex-col md:flex-row justify-between items-center bg-white p-6 rounded-2xl shadow-sm border-l-8 border-indigo-500 card relative">
+            <div class="w-full md:w-auto">
+                <h1 class="text-3xl font-bold text-slate-800 flex items-center gap-3">
+                    <i data-lucide="layout-dashboard" class="w-8 h-8 text-indigo-500"></i>
+                    クラスメモボード
+                </h1>
+                <p class="text-slate-500 mt-1" id="current-date">日付を読み込み中...</p>
+            </div>
+            <!-- モバイルでも表示するように変更 -->
+            <div class="flex flex-wrap gap-2 mt-4 md:mt-0 no-print items-center justify-end w-full md:w-auto">
+                <button onclick="resetData()" class="flex px-3 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg items-center gap-2 transition text-sm font-bold">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i> リセット
+                </button>
+                <button onclick="window.print()" class="flex px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg items-center gap-2 shadow-md transition font-bold text-sm">
+                    <i data-lucide="printer" class="w-4 h-4"></i> 印刷 / 保存
+                </button>
+                
+                <!-- ハンバーガーメニューボタン -->
+                <button onclick="toggleManual()" class="p-2 ml-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition" title="使い方メニュー">
+                    <i data-lucide="menu" class="w-6 h-6"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- 説明書モーダル (初期状態は非表示) -->
+        <div id="manual-modal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4 backdrop-blur-sm transition-opacity no-print" onclick="toggleManual()">
+            <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto" onclick="event.stopPropagation()">
+                <div class="p-6 border-b flex justify-between items-center sticky top-0 bg-white z-10">
+                    <h2 class="text-2xl font-bold text-slate-800 flex items-center gap-2">
+                        <i data-lucide="book-open" class="text-indigo-500"></i>
+                        簡易説明書
+                    </h2>
+                    <button onclick="toggleManual()" class="p-2 hover:bg-slate-100 rounded-full transition">
+                        <i data-lucide="x" class="w-6 h-6 text-slate-500"></i>
+                    </button>
+                </div>
+                
+                <div class="p-6 space-y-8">
+                    <!-- セクション1: 基本操作 -->
+                    <section>
+                        <h3 class="text-lg font-bold text-indigo-600 mb-3 border-b border-indigo-100 pb-1">💡 基本的な使い方</h3>
+                        <ul class="space-y-3 text-slate-700">
+                            <li class="flex gap-3 items-start">
+                                <span class="bg-indigo-100 text-indigo-700 font-bold px-2 py-0.5 rounded text-sm shrink-0 mt-0.5">保存</span>
+                                <span>入力した内容は<strong>自動的に保存</strong>されます。ブラウザを閉じても消えません。</span>
+                            </li>
+                            <li class="flex gap-3 items-start">
+                                <span class="bg-indigo-100 text-indigo-700 font-bold px-2 py-0.5 rounded text-sm shrink-0 mt-0.5">印刷</span>
+                                <span>右上の「印刷 / PDF保存」ボタンで、A4用紙に見やすく印刷・保存できます。</span>
+                            </li>
+                        </ul>
+                    </section>
+
+                    <!-- セクション2: 各機能の説明 -->
+                    <section>
+                        <h3 class="text-lg font-bold text-sky-600 mb-3 border-b border-sky-100 pb-1">📅 予定・連絡事項</h3>
+                        <ul class="list-disc list-inside space-y-2 text-slate-700 ml-1">
+                            <li>時間と内容を入力して Enter キーまたは <i data-lucide="plus" class="w-4 h-4 inline text-sky-500"></i> ボタンで追加。</li>
+                            <li>予定をクリックすると<strong>完了（取り消し線）</strong>になります。</li>
+                            <li>ゴミ箱アイコン <i data-lucide="trash-2" class="w-4 h-4 inline text-slate-400"></i> で削除できます。</li>
+                        </ul>
+                    </section>
+
+                    <section>
+                        <h3 class="text-lg font-bold text-emerald-600 mb-3 border-b border-emerald-100 pb-1">✅ 提出物チェックリスト</h3>
+                        <ul class="list-disc list-inside space-y-2 text-slate-700 ml-1">
+                            <li>提出物名を入力して追加できます。</li>
+                            <li>チェックボックス ☑ をクリックして完了状態を切り替えます。</li>
+                        </ul>
+                    </section>
+
+                    <section>
+                        <h3 class="text-lg font-bold text-orange-600 mb-3 border-b border-orange-100 pb-1">👥 今日の当番</h3>
+                        <ul class="list-disc list-inside space-y-2 text-slate-700 ml-1">
+                            <li>「日直」「給食」などの<strong>項目名をクリックすると名前を変更</strong>できます。</li>
+                            <li>名前欄に担当者の名前を入力してください。</li>
+                        </ul>
+                    </section>
+
+                    <!-- モバイル向けメニューはヘッダーに移動したため削除 -->
+                </div>
+                
+                <div class="p-6 bg-slate-50 rounded-b-2xl border-t text-center">
+                    <button onclick="toggleManual()" class="bg-slate-800 text-white px-8 py-2 rounded-lg hover:bg-slate-700 transition">
+                        閉じる
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- メイングリッド -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
+
+            <!-- 左カラム: 予定と提出物 (8/12) -->
+            <div class="md:col-span-8 space-y-6">
+                
+                <!-- 1. 今日の予定・連絡事項 -->
+                <section class="bg-white p-6 rounded-2xl shadow-sm card border-t-4 border-sky-400">
+                    <div class="flex justify-between items-center mb-4 border-b pb-2">
+                        <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2">
+                            <i data-lucide="calendar-clock" class="text-sky-500"></i>
+                            今日の予定・連絡
+                        </h2>
+                        <span class="text-xs text-slate-400 no-print">自動保存中</span>
+                    </div>
+                    
+                    <div class="space-y-3" id="schedule-list">
+                        <!-- JSで予定アイテムがここに追加されます -->
+                    </div>
+
+                    <div class="mt-4 flex gap-2 no-print">
+                        <input type="time" id="new-schedule-time" class="border rounded-lg px-3 py-2 bg-slate-50 text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-400">
+                        <input type="text" id="new-schedule-text" placeholder="予定や連絡事項を入力..." class="flex-1 border rounded-lg px-3 py-2 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-sky-400" onkeypress="handleEnter(event, addSchedule)">
+                        <button onclick="addSchedule()" class="bg-sky-500 hover:bg-sky-600 text-white px-4 py-2 rounded-lg transition">
+                            <i data-lucide="plus"></i>
+                        </button>
+                    </div>
+                </section>
+
+                <!-- 2. 提出物チェックリスト -->
+                <section class="bg-white p-6 rounded-2xl shadow-sm card border-t-4 border-emerald-400">
+                    <div class="flex justify-between items-center mb-4 border-b pb-2">
+                        <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2">
+                            <i data-lucide="check-square" class="text-emerald-500"></i>
+                            提出物・タスク
+                        </h2>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="checklist-container">
+                        <!-- JSでチェックリストがここに追加されます -->
+                    </div>
+
+                    <div class="mt-6 flex gap-2 no-print border-t pt-4">
+                        <input type="text" id="new-task-text" placeholder="新しい提出物名など..." class="flex-1 border rounded-lg px-3 py-2 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-400" onkeypress="handleEnter(event, addTask)">
+                        <button onclick="addTask()" class="bg-emerald-500 hover:bg-emerald-600 text-white px-4 py-2 rounded-lg transition">
+                            <i data-lucide="plus"></i> 追加
+                        </button>
+                    </div>
+                </section>
+            </div>
+
+            <!-- 右カラム: 当番とメモ (4/12) -->
+            <div class="md:col-span-4 space-y-6">
+
+                <!-- 3. 今日の当番 -->
+                <section class="bg-white p-6 rounded-2xl shadow-sm card border-t-4 border-orange-400">
+                    <h2 class="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2">
+                        <i data-lucide="users" class="text-orange-500"></i>
+                        今日の当番
+                    </h2>
+                    
+                    <div class="space-y-4">
+                        <div class="bg-orange-50 p-3 rounded-lg">
+                            <input type="text" id="label-leader" class="block w-full text-xs font-bold text-orange-600 mb-1 bg-transparent border-none p-0 focus:ring-0 cursor-pointer hover:bg-orange-100/50 rounded transition px-1 -ml-1" value="日直">
+                            <input type="text" id="duty-leader" class="w-full bg-transparent border-b border-orange-200 focus:border-orange-500 focus:outline-none text-lg text-slate-800" placeholder="名前を入力">
+                        </div>
+                        <div class="bg-blue-50 p-3 rounded-lg">
+                            <input type="text" id="label-lunch" class="block w-full text-xs font-bold text-blue-600 mb-1 bg-transparent border-none p-0 focus:ring-0 cursor-pointer hover:bg-blue-100/50 rounded transition px-1 -ml-1" value="給食">
+                            <input type="text" id="duty-lunch" class="w-full bg-transparent border-b border-blue-200 focus:border-blue-500 focus:outline-none text-lg text-slate-800" placeholder="名前を入力">
+                        </div>
+                        <div class="bg-green-50 p-3 rounded-lg">
+                            <input type="text" id="label-clean" class="block w-full text-xs font-bold text-green-600 mb-1 bg-transparent border-none p-0 focus:ring-0 cursor-pointer hover:bg-green-100/50 rounded transition px-1 -ml-1" value="掃除リーダー">
+                            <input type="text" id="duty-clean" class="w-full bg-transparent border-b border-green-200 focus:border-green-500 focus:outline-none text-lg text-slate-800" placeholder="名前を入力">
+                        </div>
+                        <div class="bg-purple-50 p-3 rounded-lg">
+                            <input type="text" id="label-other" class="block w-full text-xs font-bold text-purple-600 mb-1 bg-transparent border-none p-0 focus:ring-0 cursor-pointer hover:bg-purple-100/50 rounded transition px-1 -ml-1" value="その他係">
+                            <input type="text" id="duty-other" class="w-full bg-transparent border-b border-purple-200 focus:border-purple-500 focus:outline-none text-lg text-slate-800" placeholder="係名: 名前">
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 4. 簡易メモ -->
+                <section class="bg-yellow-100 p-6 rounded-2xl shadow-sm card border-t-4 border-yellow-400 relative" style="min-height: 250px;">
+                    <div class="absolute -top-3 left-1/2 transform -translate-x-1/2 w-32 h-6 bg-yellow-200/50 rounded-sm"></div>
+                    <h2 class="text-xl font-bold text-yellow-800 mb-2 flex items-center gap-2">
+                        <i data-lucide="sticky-note" class="text-yellow-600"></i>
+                        メモ・自由帳
+                    </h2>
+                    <textarea id="free-memo" class="w-full h-48 bg-transparent border-none focus:ring-0 text-slate-700 resize-none leading-relaxed" placeholder="クリックしてメモを入力..." spellcheck="false"></textarea>
+                </section>
+
+            </div>
+        </div>
+
+        <footer class="text-center text-slate-400 text-sm py-4 no-print">
+            <p>※入力内容は自動的にブラウザに保存されます。</p>
+        </footer>
+    </div>
+
+    <script>
+        // Lucide Iconsの初期化
+        lucide.createIcons();
+
+        // 日付表示
+        function updateDate() {
+            const now = new Date();
+            const options = { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' };
+            document.getElementById('current-date').textContent = now.toLocaleDateString('ja-JP', options);
+        }
+        updateDate();
+
+        // データ管理用のステート
+        let state = {
+            schedules: [],
+            tasks: [],
+            duties: {
+                leader: '',
+                lunch: '',
+                clean: '',
+                other: ''
+            },
+            dutyLabels: {
+                leader: '日直',
+                lunch: '給食',
+                clean: '掃除リーダー',
+                other: 'その他係'
+            },
+            memo: ''
+        };
+
+        // ローカルストレージキー
+        const STORAGE_KEY = 'class_memo_board_data_v1';
+
+        // データの読み込み
+        function loadData() {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) {
+                const parsed = JSON.parse(saved);
+                // 既存データとのマージ（dutyLabelsがない古いデータ対策）
+                state = {
+                    ...state,
+                    ...parsed,
+                    duties: { ...state.duties, ...parsed.duties },
+                    dutyLabels: { ...state.dutyLabels, ...(parsed.dutyLabels || {}) }
+                };
+            }
+            renderAll();
+        }
+
+        // データの保存
+        function saveData() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        }
+
+        // --- スケジュール機能 ---
+        function addSchedule() {
+            const timeInput = document.getElementById('new-schedule-time');
+            const textInput = document.getElementById('new-schedule-text');
+            const time = timeInput.value;
+            const text = textInput.value.trim();
+
+            if (!text) return;
+
+            state.schedules.push({
+                id: Date.now(),
+                time: time,
+                text: text,
+                done: false
+            });
+
+            // 時間順にソート（時間が空の場合は最後に）
+            state.schedules.sort((a, b) => {
+                if (!a.time) return 1;
+                if (!b.time) return -1;
+                return a.time.localeCompare(b.time);
+            });
+
+            timeInput.value = '';
+            textInput.value = '';
+            saveData();
+            renderSchedules();
+        }
+
+        function deleteSchedule(id) {
+            state.schedules = state.schedules.filter(s => s.id !== id);
+            saveData();
+            renderSchedules();
+        }
+
+        function toggleSchedule(id) {
+            const item = state.schedules.find(s => s.id === id);
+            if (item) {
+                item.done = !item.done;
+                saveData();
+                renderSchedules();
+            }
+        }
+
+        function renderSchedules() {
+            const list = document.getElementById('schedule-list');
+            list.innerHTML = '';
+
+            state.schedules.forEach(item => {
+                const div = document.createElement('div');
+                div.className = `flex items-center gap-3 p-3 rounded-lg border transition ${item.done ? 'bg-slate-100 border-slate-200' : 'bg-white border-slate-100 shadow-sm'}`;
+                
+                div.innerHTML = `
+                    <div class="flex-shrink-0 w-16 text-sm font-bold text-slate-500 ${item.done ? 'line-through opacity-50' : ''}">
+                        ${item.time ? item.time : '--:--'}
+                    </div>
+                    <div class="flex-1 text-lg ${item.done ? 'line-through text-slate-400' : 'text-slate-800'}" onclick="toggleSchedule(${item.id})" style="cursor: pointer;">
+                        ${item.text}
+                    </div>
+                    <button onclick="deleteSchedule(${item.id})" class="text-slate-300 hover:text-red-400 transition no-print">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                `;
+                list.appendChild(div);
+            });
+            lucide.createIcons();
+        }
+
+        // --- タスク/提出物機能 ---
+        function addTask() {
+            const input = document.getElementById('new-task-text');
+            const text = input.value.trim();
+            if (!text) return;
+
+            state.tasks.push({
+                id: Date.now(),
+                text: text,
+                completed: false
+            });
+
+            input.value = '';
+            saveData();
+            renderTasks();
+        }
+
+        function toggleTask(id) {
+            const task = state.tasks.find(t => t.id === id);
+            if (task) {
+                task.completed = !task.completed;
+                saveData();
+                renderTasks();
+            }
+        }
+
+        function deleteTask(id) {
+            state.tasks = state.tasks.filter(t => t.id !== id);
+            saveData();
+            renderTasks();
+        }
+
+        function renderTasks() {
+            const container = document.getElementById('checklist-container');
+            container.innerHTML = '';
+
+            state.tasks.forEach(task => {
+                const div = document.createElement('div');
+                div.className = `flex items-center justify-between p-4 rounded-xl border-l-4 transition ${task.completed ? 'bg-emerald-50 border-emerald-200' : 'bg-white border-emerald-400 shadow-sm'}`;
+                
+                div.innerHTML = `
+                    <label class="flex items-center gap-3 cursor-pointer flex-1">
+                        <div class="relative flex items-center">
+                            <input type="checkbox" class="w-5 h-5 accent-emerald-500 rounded focus:ring-emerald-400" 
+                                ${task.completed ? 'checked' : ''} 
+                                onchange="toggleTask(${task.id})">
+                        </div>
+                        <span class="font-medium ${task.completed ? 'text-emerald-700 line-through decoration-emerald-300' : 'text-slate-700'}">
+                            ${task.text}
+                        </span>
+                    </label>
+                    <button onclick="deleteTask(${task.id})" class="text-slate-300 hover:text-red-400 transition ml-2 no-print">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                `;
+                container.appendChild(div);
+            });
+            lucide.createIcons();
+        }
+
+        // --- 当番・メモ機能（入力イベント監視） ---
+        function setupInputs() {
+            // 当番の名前
+            const dutyInputs = {
+                leader: document.getElementById('duty-leader'),
+                lunch: document.getElementById('duty-lunch'),
+                clean: document.getElementById('duty-clean'),
+                other: document.getElementById('duty-other')
+            };
+
+            Object.keys(dutyInputs).forEach(key => {
+                dutyInputs[key].addEventListener('input', (e) => {
+                    state.duties[key] = e.target.value;
+                    saveData();
+                });
+            });
+
+            // 当番のラベル（項目名）
+            const dutyLabelInputs = {
+                leader: document.getElementById('label-leader'),
+                lunch: document.getElementById('label-lunch'),
+                clean: document.getElementById('label-clean'),
+                other: document.getElementById('label-other')
+            };
+
+            Object.keys(dutyLabelInputs).forEach(key => {
+                dutyLabelInputs[key].addEventListener('input', (e) => {
+                    state.dutyLabels[key] = e.target.value;
+                    saveData();
+                });
+            });
+
+            // メモ
+            const memoArea = document.getElementById('free-memo');
+            memoArea.addEventListener('input', (e) => {
+                state.memo = e.target.value;
+                saveData();
+            });
+        }
+
+        function renderDutiesAndMemo() {
+            // 名前
+            document.getElementById('duty-leader').value = state.duties.leader || '';
+            document.getElementById('duty-lunch').value = state.duties.lunch || '';
+            document.getElementById('duty-clean').value = state.duties.clean || '';
+            document.getElementById('duty-other').value = state.duties.other || '';
+            
+            // ラベル
+            document.getElementById('label-leader').value = state.dutyLabels.leader;
+            document.getElementById('label-lunch').value = state.dutyLabels.lunch;
+            document.getElementById('label-clean').value = state.dutyLabels.clean;
+            document.getElementById('label-other').value = state.dutyLabels.other;
+
+            document.getElementById('free-memo').value = state.memo || '';
+        }
+
+        // --- ユーティリティ ---
+        
+        // Enterキーで追加
+        function handleEnter(event, callback) {
+            if (event.key === 'Enter') {
+                callback();
+            }
+        }
+
+        // 全描画
+        function renderAll() {
+            renderSchedules();
+            renderTasks();
+            renderDutiesAndMemo();
+        }
+
+        // リセット機能
+        function resetData() {
+            if (confirm('すべてのデータを消去しますか？')) {
+                state = {
+                    schedules: [],
+                    tasks: [],
+                    duties: { leader: '', lunch: '', clean: '', other: '' },
+                    // ラベルはリセット時にデフォルトに戻すか、現在のまま維持するか。
+                    // ここでは利便性のためデフォルトに戻します。
+                    dutyLabels: {
+                        leader: '日直',
+                        lunch: '給食',
+                        clean: '掃除リーダー',
+                        other: 'その他係'
+                    },
+                    memo: ''
+                };
+                saveData();
+                renderAll();
+            }
+        }
+
+        // 説明書モーダルの開閉
+        function toggleManual() {
+            const modal = document.getElementById('manual-modal');
+            const isHidden = modal.classList.contains('hidden');
+            
+            if (isHidden) {
+                modal.classList.remove('hidden');
+                // アイコン再生成（モーダル内のアイコン用）
+                lucide.createIcons();
+            } else {
+                modal.classList.add('hidden');
+            }
+        }
+
+        // 初期化実行
+        setupInputs();
+        loadData();
+
+    </script>
+</body>
+</html>
